@@ -146,6 +146,8 @@ export function createDefaultItemSystem(type) {
         saves: { fort: "low", ref: "low", will: "low" },
         spellcasting: { type: "", ability: "", spellLists: "", customSpells: [] },
         classType: "base",
+        isVariant: false,
+        variantOf: "",
         requirements: {},
       };
     case "race":

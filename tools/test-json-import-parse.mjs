@@ -32,6 +32,19 @@ const prestige = parseImportJson({
 assert.equal(prestige.documents[0].data.system.classType, "prestige");
 assert.equal(prestige.documents[0].data.system.requirements.req_special, "Base attack bonus +5");
 assert.equal(prestige.documents[0].data.system.hitDie, "d10");
+assert.equal(prestige.documents[0].data.system.variantOf || "", "");
+
+const variantClass = parseImportJson({
+  classes: [{ name: "Cloistered Cleric", classType: "base", description: "Variant of Cleric. Studies in a cloister." }],
+});
+assert.equal(variantClass.documents[0].data.system.variantOf, "Cleric");
+assert.equal(variantClass.documents[0].data.system.isVariant, true);
+assert.match(variantClass.documents[0].data.system.classType, /variant/);
+
+const namedVariant = parseImportJson({
+  classes: [{ name: "Paladin Variant", classType: "base" }],
+});
+assert.equal(namedVariant.documents[0].data.system.variantOf, "Paladin");
 
 const records = parseImportJson({
   records: [{ kind: "domains", name: "Test Domain", description: "Domain notes.", domainSpells: { 1: "Bless" } }],

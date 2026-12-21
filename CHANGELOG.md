@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6
+
+- Imported variant classes keep their parent class, so entries such as Cloistered Cleric and Paladin Variant nest under Cleric and Paladin.
+
 ## 1.1.5
 
 - Large JSON and database imports write in batches, unlock each compendium once, and show progress while the file is read and the documents are created.

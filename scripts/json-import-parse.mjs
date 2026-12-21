@@ -87,6 +87,8 @@ const ITEM_FIELD_ALIASES = {
     classType: "classType",
     requirements: "requirements",
     startingGold: "startingGold",
+    variantOf: "variantOf",
+    isVariant: "isVariant",
   },
   feature: {
     featureType: "featureType",
@@ -256,7 +258,65 @@ function buildItemSystem(record, type, featureType) {
   if (record.featureType) system.featureType = String(record.featureType);
   else if (featureType && !incoming.featureType) system.featureType = featureType;
   if (record.source && !system.source) system.source = String(record.source);
+  if (type === "class") stampClassVariant(record, system);
   return system;
+}
+
+const SRD_VARIANT_PARENTS = {
+  "cloistered cleric": "Cleric",
+  "paladin of freedom": "Paladin",
+  "paladin of slaughter": "Paladin",
+  "paladin of tyranny": "Paladin",
+  "urban ranger": "Ranger",
+  "battle sorcerer": "Sorcerer",
+  "bardic sage": "Bard",
+  "divine bard": "Bard",
+  "savage bard": "Bard",
+  thug: "Fighter",
+  "martial rogue": "Rogue",
+  "wilderness rogue": "Rogue",
+  "martial wizard": "Wizard",
+  "domain wizard": "Wizard",
+  "totem barbarian": "Barbarian",
+  "druidic avenger": "Druid",
+};
+
+function inferClassVariantParent(name, description = "") {
+  const known = SRD_VARIANT_PARENTS[String(name || "").trim().toLowerCase()];
+  if (known) return known;
+  const plain = String(description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const described = plain.match(/\bvariant(?:\s+character)?\s+class\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z'\/ -]{1,40})/i)
+    || plain.match(/\bvariant\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z'\/ -]{1,40})/i);
+  if (described) {
+    const parent = described[1].replace(/\s+(class|from|in|for)\b.*$/i, "").trim();
+    if (parent) return parent;
+  }
+  const raw = String(name || "").trim();
+  const variantName = raw.match(/^(.+?)\s+Variant(?:\s*:.*)?$/i);
+  if (variantName) {
+    const parent = variantName[1].trim();
+    if (/^sorcerer\s*\/\s*wizard$/i.test(parent)) return "Wizard";
+    return parent;
+  }
+  const labeled = raw.match(/^.+\s+\(variant\s+([^)]+)\)$/i);
+  if (labeled) return labeled[1].trim();
+  return "";
+}
+
+function stampClassVariant(record, system) {
+  const classType = String(system.classType || "");
+  const explicit = String(record.variantOf || system.variantOf || "").trim();
+  if (/\bprestige\b/i.test(classType) && !explicit) return;
+  const parent = explicit || inferClassVariantParent(record.name, system.description || record.description || "");
+  if (!parent) {
+    if (record.isVariant === true || system.isVariant === true || /\bvariant\b/i.test(classType)) system.isVariant = true;
+    return;
+  }
+  system.variantOf = parent;
+  system.isVariant = true;
+  if (!/\bvariant\b/i.test(classType) && !/\bprestige\b/i.test(classType)) {
+    system.classType = classType ? `${classType}, variant` : "base, variant";
+  }
 }
 
 function abilityScore(value) {
