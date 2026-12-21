@@ -1,6 +1,6 @@
-# CTS DND 3.5 JSON Importer
+# CTS 3.5 importer
 
-In-game JSON importer for the [CTS 3.5e](https://github.com/Celtic-Trinity-Studios/CTS-DND-35) Foundry system.
+In-game importer for the [CTS 3.5e](https://github.com/Celtic-Trinity-Studios/CTS-DND-35) Foundry system.
 
 This module ships with no compendium content. A GM chooses a JSON file, SQL dump, or SQLite database in Foundry, and the importer builds the Item and Actor documents from that file.
 
@@ -12,7 +12,7 @@ In Foundry, open **Add-on Modules**, choose **Install Module**, and paste this m
 https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/releases/latest/download/module.json
 ```
 
-Enable **CTS DND 3.5 JSON Importer** in a CTS 3.5e world.
+Enable **CTS 3.5 importer** in a CTS 3.5e world.
 
 ## Import
 

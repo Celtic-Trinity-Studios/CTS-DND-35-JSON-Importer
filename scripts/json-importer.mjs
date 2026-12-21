@@ -373,7 +373,7 @@ Hooks.once("init", () => {
     type: Object,
     default: {},
   });
-  console.log(`${MODULE_ID} | JSON importer ready`);
+  console.log(`${MODULE_ID} | CTS 3.5 importer ready`);
 });
 
 Hooks.on("renderItemDirectory", (_app, html) => queueMicrotask(() => injectButton(html, "items")));

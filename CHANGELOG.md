@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Rename the module to CTS 3.5 importer.
+
 ## 1.1.0
 
 - Import JSON files, SQL dumps, gzipped SQL dumps, SQLite databases, and zip files that contain one of those.

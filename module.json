@@ -1,8 +1,8 @@
 {
   "id": "cts-dnd-35-json-importer",
-  "title": "CTS DND 3.5 JSON Importer",
+  "title": "CTS 3.5 importer",
   "description": "In-game importer for CTS 3.5e. Ships empty and builds documents from a JSON file, SQL dump, or SQLite database.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "authors": [
     {
       "name": "Celtic Trinity Studios"
@@ -10,7 +10,7 @@
   ],
   "url": "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer",
   "manifest": "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/releases/latest/download/module.json",
-  "download": "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/releases/download/v1.1.0/cts-dnd-35-json-importer.zip",
+  "download": "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/releases/download/v1.1.1/cts-dnd-35-json-importer.zip",
   "readme": "README.md",
   "changelog": "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/blob/main/CHANGELOG.md",
   "license": "LICENSE.txt",
