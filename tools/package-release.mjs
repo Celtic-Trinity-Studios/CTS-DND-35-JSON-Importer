@@ -18,7 +18,7 @@ const output = fs.createWriteStream(zipPath);
 const archive = archiver("zip", { zlib: { level: 9 } });
 archive.pipe(output);
 
-const include = ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles"];
+const include = ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles", "lib"];
 for (const entry of include) {
   const full = path.join(root, entry);
   if (!fs.existsSync(full)) continue;

@@ -1,13 +1,13 @@
 <div class="cts-json-import">
-  <p class="cts-json-intro">Choose a JSON file. The importer builds CTS 3.5e documents from that file when you import. This module does not ship content.</p>
+  <p class="cts-json-intro">Choose a JSON file, SQL dump, or SQLite database. The importer builds CTS 3.5e documents from that file when you import. Imported packs are named 3.5e plus the category.</p>
 
   <div class="cts-json-drop">
-    <input type="file" accept=".json,application/json" class="cts-json-file" />
+    <input type="file" accept=".json,.sql,.sql.gz,.sqlite,.db,.zip,application/json,application/sql" class="cts-json-file" />
     {{#if fileName}}
     <strong>{{fileName}}</strong>
     <span>Click or drop another file to replace it.</span>
     {{else}}
-    <strong>Choose a JSON file</strong>
+    <strong>Choose a JSON or database file</strong>
     <span>Drop the file here, or click to browse.</span>
     {{/if}}
   </div>
@@ -15,7 +15,7 @@
   <div class="cts-json-grid">
     <label>Destination
       <select name="destination">
-        <option value="import-packs" {{#if importPacksSelected}}selected{{/if}}>JSON Import compendiums</option>
+        <option value="import-packs" {{#if importPacksSelected}}selected{{/if}}>3.5e category compendiums</option>
         <option value="world" {{#if worldSelected}}selected{{/if}}>World</option>
         {{#each packs}}
         <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>

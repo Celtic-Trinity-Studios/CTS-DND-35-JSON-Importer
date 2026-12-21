@@ -2,7 +2,7 @@
 
 In-game JSON importer for the [CTS 3.5e](https://github.com/Celtic-Trinity-Studios/CTS-DND-35) Foundry system.
 
-This module ships with no compendium content. A GM chooses a JSON file in Foundry, and the importer builds the Item and Actor documents from that file.
+This module ships with no compendium content. A GM chooses a JSON file, SQL dump, or SQLite database in Foundry, and the importer builds the Item and Actor documents from that file.
 
 ## Install
 
@@ -17,10 +17,10 @@ Enable **CTS DND 3.5 JSON Importer** in a CTS 3.5e world.
 ## Import
 
 1. Open the Items or Actors sidebar.
-2. Click **Import JSON**.
-3. Choose a JSON file.
+2. Click **Import Data**.
+3. Choose a JSON file, `.sql` dump, `.sql.gz` dump, SQLite `.db` or `.sqlite` file, or a zip of one of those.
 4. Pick a destination:
-   - **JSON Import compendiums** creates empty world compendiums on first import and fills them from the file.
+   - **3.5e category compendiums** creates world compendiums named `3.5e Features`, `3.5e Spells`, and the other categories, then fills them from the file.
    - **World** writes Items and Actors into the world.
    - Any existing Item or Actor compendium.
 5. Click **Import**.
@@ -46,6 +46,8 @@ Foundry item and actor exports work. Simple records also work:
 ```
 
 A record needs a `name` and either a Foundry `type` or a `kind` such as `spell`, `feat`, `class`, `domain`, or `monster`.
+
+A database table can use the same fields when it has a `name` or `title` column and a `kind` or `type` column. A Drupal rules database is read for names and structured mechanics such as level, school, armor class, hit dice, price, and source book.
 
 ## Updates
 

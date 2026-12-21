@@ -21,7 +21,7 @@ function copyDir(from, to) {
 
 if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
 fs.mkdirSync(dest, { recursive: true });
-for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles"]) {
+for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles", "lib"]) {
   const src = path.join(root, entry);
   const target = path.join(dest, entry);
   if (fs.statSync(src).isDirectory()) copyDir(src, target);

@@ -1,4 +1,5 @@
 import { parseImportJson } from "./json-import-parse.mjs";
+import { parseImportFile } from "./database-import.mjs";
 
 const MODULE_ID = "cts-dnd-35-json-importer";
 const PACK_SETTING = "importPacks";
@@ -19,29 +20,76 @@ function importPackKey(documentName, type) {
   return `${documentName}:${type}`;
 }
 
+const CATEGORY_LABELS = {
+  spell: "Spells",
+  feat: "Feats",
+  feature: "Features",
+  class: "Classes",
+  race: "Races",
+  template: "Templates",
+  equipment: "Equipment",
+  weapon: "Weapons",
+  armor: "Armor",
+  consumable: "Consumables",
+  buff: "Buffs",
+  attack: "Attacks",
+  skill: "Skills",
+  faction: "Factions",
+  npc: "Bestiary",
+  character: "Characters",
+};
+
 function importPackName(documentName, type) {
+  return `cts-35e-${documentName.toLowerCase()}-${type}`;
+}
+
+function legacyImportPackName(documentName, type) {
   return `json-import-${documentName.toLowerCase()}-${type}`;
 }
 
 function importPackLabel(documentName, type) {
-  if (type === "npc") return "JSON Import NPCs";
-  const label = type.charAt(0).toUpperCase() + type.slice(1);
-  return `JSON Import ${label}s`;
+  const category = CATEGORY_LABELS[type] || `${type.charAt(0).toUpperCase()}${type.slice(1)}s`;
+  return `3.5e ${category}`;
+}
+
+async function relabelImportPack(pack, documentName, type) {
+  const label = importPackLabel(documentName, type);
+  if (!pack || pack.metadata.label === label) return pack;
+  if (pack.metadata.packageName !== "world" && pack.metadata.package !== "world") {
+    pack.metadata.label = label;
+    return pack;
+  }
+  try {
+    const copy = await pack.duplicateCompendium(label);
+    await pack.deleteCompendium();
+    return copy;
+  } catch (err) {
+    console.warn(`${MODULE_ID} | Could not rename ${pack.metadata.label}`, err);
+    pack.metadata.label = label;
+    return pack;
+  }
 }
 
 async function ensureImportPack(documentName, type) {
   const saved = game.settings.get(MODULE_ID, PACK_SETTING) || {};
   const key = importPackKey(documentName, type);
   const packName = importPackName(documentName, type);
+  const legacyName = legacyImportPackName(documentName, type);
   const existing = (saved[key] && game.packs.get(saved[key]))
     || game.packs.get(`world.${packName}`)
-    || [...game.packs].find((pack) => pack.metadata?.name === packName);
+    || game.packs.get(`world.${legacyName}`)
+    || [...game.packs].find((pack) => pack.metadata?.name === packName || pack.metadata?.name === legacyName);
   if (existing) {
     if (saved[key] !== existing.collection) {
       saved[key] = existing.collection;
       await game.settings.set(MODULE_ID, PACK_SETTING, saved);
     }
-    return existing;
+    const renamed = await relabelImportPack(existing, documentName, type);
+    if (renamed?.collection && saved[key] !== renamed.collection) {
+      saved[key] = renamed.collection;
+      await game.settings.set(MODULE_ID, PACK_SETTING, saved);
+    }
+    return renamed;
   }
 
   const pack = await foundry.documents.collections.CompendiumCollection.createCompendium({
@@ -155,7 +203,7 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     id: "cts-json-import",
     classes: ["cts-json-import-app"],
     tag: "div",
-    window: { title: "Import JSON", resizable: true },
+    window: { title: "Import Data", resizable: true },
     position: { width: 580, height: "auto" },
     actions: {
       import: JsonImportDialog.#onImport,
@@ -227,17 +275,21 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     this.error = "";
     this.parsed = null;
     try {
-      this.parsed = parseImportJson(JSON.parse(await file.text()));
+      this.parsed = await parseImportFile(file, (message) => {
+        this.error = message;
+        this.render();
+      });
       if (!this.parsed.documents.length) this.error = this.parsed.errors[0] || "No documents found.";
+      else this.error = "";
     } catch (err) {
-      this.error = err?.message || "The file is not valid JSON.";
+      this.error = err?.message || "The file could not be read.";
     }
     this.render();
   }
 
   static async #onImport() {
     if (!game.user?.isGM) {
-      ui.notifications.error("Only a GM can import JSON.");
+      ui.notifications.error("Only a GM can import data.");
       return;
     }
     if (!this.parsed?.documents.length || this.importing) return;
@@ -261,13 +313,33 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   static async #onClear() {
     if (!game.user?.isGM) return;
     const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: "Clear imported JSON data" },
-      content: "<p>Delete every document in the JSON Import compendiums created by this module?</p>",
+      window: { title: "Clear imported data" },
+      content: "<p>Delete every document in the 3.5e import compendiums created by this module?</p>",
     });
     if (!confirmed) return;
     const deleted = await clearImportedPacks();
     ui.notifications.info(`Cleared ${deleted} imported documents.`);
   }
+}
+
+async function migrateImportPackLabels() {
+  const saved = { ...(game.settings.get(MODULE_ID, PACK_SETTING) || {}) };
+  const packs = [...game.packs].filter((pack) => {
+    const name = String(pack.metadata?.name || "");
+    const label = String(pack.metadata?.label || "");
+    return name.startsWith("json-import-") || name.startsWith("cts-35e-") || label.startsWith("JSON Import ");
+  });
+  for (const pack of packs) {
+    const name = String(pack.metadata?.name || "");
+    const match = name.match(/^(?:json-import|cts-35e)-(item|actor)-(.+)$/);
+    if (!match) continue;
+    const documentName = match[1] === "actor" ? "Actor" : "Item";
+    const type = match[2];
+    const key = importPackKey(documentName, type);
+    const renamed = await relabelImportPack(pack, documentName, type);
+    if (renamed?.collection) saved[key] = renamed.collection;
+  }
+  await game.settings.set(MODULE_ID, PACK_SETTING, saved);
 }
 
 function directoryRoot(html, tab) {
@@ -286,7 +358,7 @@ function injectButton(html, tab) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "cts-open-json-import";
-  button.innerHTML = `<i class="fas fa-file-import" aria-hidden="true"></i> <span>Import JSON</span>`;
+  button.innerHTML = `<i class="fas fa-file-import" aria-hidden="true"></i> <span>Import Data</span>`;
   button.addEventListener("click", (event) => {
     event.preventDefault();
     new JsonImportDialog().render(true);
@@ -316,9 +388,11 @@ Hooks.once("ready", () => {
   game.modules.get(MODULE_ID).api = {
     openJsonImport: () => new JsonImportDialog().render(true),
     parseImportJson,
+    parseImportFile,
     importParsedDocuments,
     clearImportedPacks,
   };
+  if (game.user?.isGM) queueMicrotask(() => migrateImportPackLabels());
   queueMicrotask(() => {
     injectButton(null, "items");
     injectButton(null, "actors");

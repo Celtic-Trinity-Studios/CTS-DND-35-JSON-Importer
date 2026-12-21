@@ -32,7 +32,9 @@ jobs:
           node-version: 20
 
       - name: Test
-        run: node tools/test-json-import-parse.mjs
+        run: |
+          node tools/test-json-import-parse.mjs
+          node tools/test-database-import.mjs
 
       - name: Package
         run: |
@@ -49,7 +51,7 @@ jobs:
             const output = fs.createWriteStream(zipPath);
             const archive = archiver("zip", { zlib: { level: 9 } });
             archive.pipe(output);
-            for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles"]) {
+            for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles", "lib"]) {
               const stat = fs.statSync(entry);
               if (stat.isDirectory()) archive.directory(entry, moduleJson.id + "/" + entry);
               else archive.file(entry, { name: moduleJson.id + "/" + entry });

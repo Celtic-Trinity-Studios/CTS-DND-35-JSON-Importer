@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Import JSON files, SQL dumps, gzipped SQL dumps, SQLite databases, and zip files that contain one of those.
+- Name imported compendiums `3.5e` plus the category, such as `3.5e Features`.
+- Rename earlier `JSON Import` compendiums to the same `3.5e` category labels.
+
 ## 1.0.0
 
 - First release of the empty CTS 3.5e JSON importer.
