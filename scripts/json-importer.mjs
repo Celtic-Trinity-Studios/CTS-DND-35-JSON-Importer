@@ -26,6 +26,12 @@ function applyReplacementArt(data) {
   return data;
 }
 
+const WRITE_BATCH = 100;
+
+function yieldToUi() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 async function restyleImportedBestiary() {
   if (!game.user?.isGM || typeof game.ctsAiArt?.lookupArt !== "function") return 0;
   const saved = game.settings.get(MODULE_ID, PACK_SETTING) || {};
@@ -33,21 +39,29 @@ async function restyleImportedBestiary() {
   for (const collection of Object.values(saved)) {
     const pack = game.packs.get(collection);
     if (!pack || pack.documentName !== "Actor") continue;
-    if (pack.locked) await pack.configure({ locked: false });
-    const docs = await pack.getDocuments();
+    const index = typeof pack.getIndex === "function"
+      ? await pack.getIndex({ fields: ["name", "type", "img"] })
+      : await pack.getDocuments();
     const updates = [];
-    for (const doc of docs) {
-      if (doc.type !== "npc") continue;
-      const art = game.ctsAiArt.lookupArt(doc.name);
+    for (const entry of index ?? []) {
+      if (entry.type && entry.type !== "npc") continue;
+      const art = game.ctsAiArt.lookupArt(entry.name);
       if (!art) continue;
-      const patch = { _id: doc.id };
-      if (replaceableImage(doc.img) && doc.img !== art) patch.img = art;
-      const tokenSrc = doc.prototypeToken?.texture?.src;
-      if (replaceableImage(tokenSrc) && tokenSrc !== art) patch["prototypeToken.texture.src"] = art;
-      if (Object.keys(patch).length > 1) updates.push(patch);
+      const id = entry._id || entry.id;
+      if (!id) continue;
+      if (!(replaceableImage(entry.img) && entry.img !== art)) continue;
+      updates.push({
+        _id: id,
+        img: art,
+        "prototypeToken.texture.src": art,
+      });
     }
     if (!updates.length) continue;
-    await Actor.updateDocuments(updates, { pack: pack.collection });
+    if (pack.locked) await pack.configure({ locked: false });
+    for (let i = 0; i < updates.length; i += WRITE_BATCH) {
+      await Actor.updateDocuments(updates.slice(i, i + WRITE_BATCH), { pack: pack.collection, render: false });
+      await yieldToUi();
+    }
     updated += updates.length;
   }
   if (updated) await notifyContentChanged();
@@ -152,26 +166,59 @@ async function existingIndex(destination, documentName) {
   const index = new Map();
   if (destination === "world") {
     const collection = documentName === "Actor" ? game.actors : game.items;
-    for (const doc of collection || []) index.set(`${doc.type}:${normName(doc.name)}`, doc);
+    for (const doc of collection || []) {
+      index.set(`${doc.type}:${normName(doc.name)}`, { id: doc.id, type: doc.type, name: doc.name });
+    }
     return index;
   }
   const pack = game.packs.get(destination);
   if (!pack || pack.documentName !== documentName) return index;
-  const docs = await pack.getDocuments();
-  for (const doc of docs) index.set(`${doc.type}:${normName(doc.name)}`, doc);
+  const entries = typeof pack.getIndex === "function"
+    ? await pack.getIndex({ fields: ["name", "type"] })
+    : await pack.getDocuments();
+  for (const doc of entries ?? []) {
+    const id = doc.id || doc._id;
+    if (!id) continue;
+    index.set(`${doc.type}:${normName(doc.name)}`, { id, type: doc.type, name: doc.name });
+  }
   return index;
 }
 
-export async function importParsedDocuments(documents, { destination = "world", duplicateMode = "skip" } = {}) {
+async function resolveImportDestination(entry, destination, packCache) {
+  if (destination !== "import-packs") return destination;
+  const key = importPackKey(entry.documentName, entry.data.type);
+  if (!packCache.has(key)) packCache.set(key, ensureImportPack(entry.documentName, entry.data.type));
+  const pack = await packCache.get(key);
+  return pack.collection;
+}
+
+async function unlockPack(pack) {
+  if (pack?.locked) await pack.configure({ locked: false });
+}
+
+export async function importParsedDocuments(documents, { destination = "world", duplicateMode = "skip", onProgress = () => {} } = {}) {
   const result = { created: 0, updated: 0, skipped: 0, errors: [] };
   const buckets = new Map();
+  const packCache = new Map();
+  const total = documents.length;
+  let prepared = 0;
 
-  for (const entry of documents) {
-    let dest = destination;
-    if (destination === "import-packs") {
-      const pack = await ensureImportPack(entry.documentName, entry.data.type);
-      dest = pack.collection;
+  onProgress(`Preparing ${total} documents…`);
+  if (destination === "import-packs") {
+    const needed = new Map();
+    for (const entry of documents) {
+      needed.set(importPackKey(entry.documentName, entry.data.type), entry);
     }
+    for (const entry of needed.values()) {
+      await resolveImportDestination(entry, destination, packCache);
+    }
+  }
+  const destByKey = new Map();
+  for (const [key, pending] of packCache) destByKey.set(key, (await pending).collection);
+  for (const entry of documents) {
+    const dest = destination === "import-packs"
+      ? destByKey.get(importPackKey(entry.documentName, entry.data.type))
+      : destination;
     if (dest !== "world") {
       const pack = game.packs.get(dest);
       if (!pack) throw new Error("That compendium is not available.");
@@ -180,11 +227,23 @@ export async function importParsedDocuments(documents, { destination = "world", 
         result.errors.push(`${entry.data.name} is not a ${pack.documentName}.`);
         continue;
       }
-      if (pack.locked) await pack.configure({ locked: false });
     }
     if (!buckets.has(dest)) buckets.set(dest, { Item: [], Actor: [] });
     buckets.get(dest)[entry.documentName].push(entry.data);
+    prepared += 1;
+    if (prepared % 1000 === 0) {
+      onProgress(`Preparing ${prepared} of ${total}…`);
+      await yieldToUi();
+    }
   }
+
+  for (const dest of buckets.keys()) {
+    if (dest === "world") continue;
+    await unlockPack(game.packs.get(dest));
+  }
+
+  let written = 0;
+  const writeCount = [...buckets.values()].reduce((sum, groups) => sum + groups.Item.length + groups.Actor.length, 0);
 
   for (const [dest, groups] of buckets) {
     const pack = dest === "world" ? null : game.packs.get(dest);
@@ -199,6 +258,7 @@ export async function importParsedDocuments(documents, { destination = "world", 
         const existing = index.get(key);
         if (existing && duplicateMode === "skip") {
           result.skipped += 1;
+          written += 1;
           continue;
         }
         const payload = applyReplacementArt({ ...data });
@@ -210,20 +270,26 @@ export async function importParsedDocuments(documents, { destination = "world", 
         creates.push(payload);
       }
       const cls = documentName === "Actor" ? Actor : Item;
-      const options = pack ? { pack: pack.collection } : {};
-      for (let i = 0; i < creates.length; i += 50) {
-        const chunk = creates.slice(i, i + 50);
+      const options = pack ? { pack: pack.collection, render: false } : { render: false };
+      for (let i = 0; i < creates.length; i += WRITE_BATCH) {
+        const chunk = creates.slice(i, i + WRITE_BATCH);
         await cls.createDocuments(chunk, options);
         result.created += chunk.length;
+        written += chunk.length;
+        onProgress(`Imported ${Math.min(written, writeCount)} of ${writeCount}…`);
+        await yieldToUi();
       }
-      for (let i = 0; i < updates.length; i += 50) {
-        const chunk = updates.slice(i, i + 50);
+      for (let i = 0; i < updates.length; i += WRITE_BATCH) {
+        const chunk = updates.slice(i, i + WRITE_BATCH);
         await cls.updateDocuments(chunk, options);
         result.updated += chunk.length;
+        written += chunk.length;
+        onProgress(`Imported ${Math.min(written, writeCount)} of ${writeCount}…`);
+        await yieldToUi();
       }
     }
   }
-  await restyleImportedBestiary();
+  onProgress("Refreshing imported content…");
   await notifyContentChanged();
   return result;
 }
@@ -240,11 +306,14 @@ export async function clearImportedPacks() {
     const pack = game.packs.get(collection);
     if (!pack) continue;
     if (pack.locked) await pack.configure({ locked: false });
-    const docs = await pack.getDocuments();
-    const ids = docs.map((doc) => doc.id);
+    const index = typeof pack.getIndex === "function" ? await pack.getIndex() : await pack.getDocuments();
+    const ids = [...(index ?? [])].map((doc) => doc.id || doc._id).filter(Boolean);
     if (!ids.length) continue;
     const cls = pack.documentName === "Actor" ? Actor : Item;
-    await cls.deleteDocuments(ids, { pack: pack.collection });
+    for (let i = 0; i < ids.length; i += WRITE_BATCH) {
+      await cls.deleteDocuments(ids.slice(i, i + WRITE_BATCH), { pack: pack.collection, render: false });
+      await yieldToUi();
+    }
     deleted += ids.length;
   }
   await notifyContentChanged();
@@ -271,15 +340,28 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   fileName = "";
   parsed = null;
   error = "";
+  status = "";
   destination = "import-packs";
   duplicateMode = "skip";
   importing = false;
+  reading = false;
+  _lastStatusRender = 0;
+
+  #setStatus(message, { force = false } = {}) {
+    this.status = String(message || "");
+    const now = Date.now();
+    if (!force && now - this._lastStatusRender < 200) return;
+    this._lastStatusRender = now;
+    this.render();
+  }
 
   async _prepareContext() {
     const counts = Object.entries(this.parsed?.counts || {}).map(([label, count]) => ({ label, count }));
     return {
       fileName: this.fileName,
       error: this.error,
+      status: this.status,
+      busy: this.importing || this.reading,
       destination: this.destination,
       duplicateMode: this.duplicateMode,
       importPacksSelected: this.destination === "import-packs",
@@ -295,7 +377,7 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             errors: this.parsed.errors.slice(0, 12),
           }
         : null,
-      canImport: Boolean(this.parsed?.documents.length) && !this.importing,
+      canImport: Boolean(this.parsed?.documents.length) && !this.importing && !this.reading,
     };
   }
 
@@ -326,17 +408,19 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   async #readFile(file) {
     this.fileName = file.name;
     this.error = "";
+    this.status = "Reading file…";
     this.parsed = null;
+    this.reading = true;
+    this.render();
     try {
-      this.parsed = await parseImportFile(file, (message) => {
-        this.error = message;
-        this.render();
-      });
+      this.parsed = await parseImportFile(file, (message) => this.#setStatus(message));
       if (!this.parsed.documents.length) this.error = this.parsed.errors[0] || "No documents found.";
-      else this.error = "";
+      else this.status = "";
     } catch (err) {
       this.error = err?.message || "The file could not be read.";
+      this.status = "";
     }
+    this.reading = false;
     this.render();
   }
 
@@ -347,17 +431,20 @@ export class JsonImportDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     }
     if (!this.parsed?.documents.length || this.importing) return;
     this.importing = true;
+    this.status = "Importing…";
     this.render();
     try {
       const result = await importParsedDocuments(this.parsed.documents, {
         destination: this.destination,
         duplicateMode: this.duplicateMode,
+        onProgress: (message) => this.#setStatus(message),
       });
       ui.notifications.info(`Imported ${result.created} created, ${result.updated} updated, ${result.skipped} skipped.`);
       if (result.errors.length) ui.notifications.warn(result.errors.slice(0, 3).join(" "));
       this.close();
     } catch (err) {
       this.importing = false;
+      this.status = "";
       this.error = err?.message || "Import failed.";
       this.render();
     }

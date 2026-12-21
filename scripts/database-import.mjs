@@ -124,13 +124,22 @@ export async function parseImportFile(file, onProgress = () => {}) {
     database = readSqliteDatabase(SQL, bytes);
   } else if (name.endsWith(".sql") || (bytes && (decodeText(bytes.slice(0, 200)).includes("CREATE TABLE") || decodeText(bytes.slice(0, 400)).includes("INSERT INTO")))) {
     onProgress("Reading SQL dump…");
-    const chunks = streamFile?.stream ? textChunksFromFile(streamFile) : textChunksFromBytes(bytes);
-    database = await readSqlDumpStream(chunks);
+    const reportSqlProgress = (read, total) => {
+      if (total) onProgress(`Reading SQL dump… ${Math.min(100, Math.round((read / total) * 100))}%`);
+      else onProgress("Reading SQL dump…");
+    };
+    const chunks = streamFile?.stream
+      ? textChunksFromFile(streamFile, reportSqlProgress)
+      : textChunksFromBytes(bytes);
+    database = await readSqlDumpStream(chunks, () => {
+      if (!streamFile?.stream) onProgress("Reading SQL dump…");
+    });
   } else {
     throw new Error("Choose a JSON file, SQL dump, SQLite database, or a zip of one of those.");
   }
 
   onProgress("Building documents…");
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const records = recordsFromDatabase(database);
   if (!records.length) {
     return { documents: [], errors: ["No importable records were found in this database."], counts: {} };

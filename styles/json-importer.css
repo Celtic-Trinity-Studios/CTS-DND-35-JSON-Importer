@@ -45,6 +45,11 @@
   margin: 0;
 }
 
+.cts-json-status {
+  margin: 0;
+  font-style: italic;
+}
+
 .cts-json-preview ul {
   margin: 0.35rem 0 0;
   padding-left: 1.2rem;

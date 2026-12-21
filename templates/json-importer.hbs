@@ -35,6 +35,10 @@
   <p class="cts-json-error">{{error}}</p>
   {{/if}}
 
+  {{#if status}}
+  <p class="cts-json-status">{{status}}</p>
+  {{/if}}
+
   {{#if preview}}
   <div class="cts-json-preview">
     <p><strong>{{preview.total}}</strong> documents ready.</p>
@@ -55,7 +59,7 @@
   {{/if}}
 
   <footer class="cts-json-actions">
-    <button type="button" data-action="clear">Clear imported compendiums</button>
+    <button type="button" data-action="clear" {{#if busy}}disabled{{/if}}>Clear imported compendiums</button>
     <button type="button" data-action="import" {{#unless canImport}}disabled{{/unless}}>Import</button>
   </footer>
 </div>

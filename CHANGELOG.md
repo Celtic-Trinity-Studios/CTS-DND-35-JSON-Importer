@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5
+
+- Large JSON and database imports write in batches, unlock each compendium once, and show progress while the file is read and the documents are created.
+- Duplicate checks use the compendium index instead of loading every existing entry.
+
 ## 1.1.4
 
 - Imported bestiary entries use the private art module portraits when that module is enabled and a matching image exists.

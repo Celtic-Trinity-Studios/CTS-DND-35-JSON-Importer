@@ -247,13 +247,18 @@ function statementTable(header) {
   return tableNameFrom(header, /(?:CREATE TABLE|INSERT INTO)\s+`?([A-Za-z0-9_]+)`?/i);
 }
 
-export async function readSqlDumpStream(chunks) {
+function yieldToUi() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export async function readSqlDumpStream(chunks, onProgress = () => {}) {
   const state = { drupal: false, tables: new Map() };
   let buffer = "";
   let quote = "";
   let mode = "scan";
   let keeping = false;
   let i = 0;
+  let chunksRead = 0;
 
   const flushStatement = (statement) => {
     if (keeping) applyStatement(statement, state);
@@ -263,6 +268,11 @@ export async function readSqlDumpStream(chunks) {
 
   for await (const chunk of chunks) {
     buffer += chunk;
+    chunksRead += 1;
+    if (chunksRead % 8 === 0) {
+      onProgress();
+      await yieldToUi();
+    }
     while (i < buffer.length) {
       const ch = buffer[i];
       if (mode === "scan") {
@@ -398,16 +408,21 @@ export async function* textChunksFromBytes(bytes, size = 1024 * 256) {
   }
 }
 
-export async function* textChunksFromFile(file) {
+export async function* textChunksFromFile(file, onBytes = () => {}) {
   const reader = file.stream().getReader();
   const decoder = new TextDecoder("utf-8");
+  const total = Number(file.size) || 0;
+  let read = 0;
   while (true) {
     const { value, done } = await reader.read();
     if (done) {
       const tail = decoder.decode();
       if (tail) yield tail;
+      onBytes(total || read, total);
       break;
     }
+    read += value?.byteLength || 0;
+    onBytes(read, total);
     yield decoder.decode(value, { stream: true });
   }
 }
