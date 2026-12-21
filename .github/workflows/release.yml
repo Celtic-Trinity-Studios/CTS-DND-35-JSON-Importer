@@ -31,12 +31,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Test
-        run: |
-          node tools/test-json-import-parse.mjs
-          node tools/test-database-import.mjs
-
-      - name: Package
+            - name: Package
         run: |
           npm install archiver@7
           node --input-type=module -e '

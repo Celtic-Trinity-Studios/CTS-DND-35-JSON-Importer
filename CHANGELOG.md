@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Deprecated: the importer now ships inside CTS 3.5e (0.14.125+).
+- This module is a notice/API bridge only. Disable it after updating the system.
+
 ## 1.1.6
 
 - Imported variant classes keep their parent class, so entries such as Cloistered Cleric and Paladin Variant nest under Cleric and Paladin.
