@@ -49,7 +49,9 @@ Foundry item and actor exports work. Simple records also work:
 
 A record needs a `name` and either a Foundry `type` or a `kind` such as `spell`, `feat`, `class`, `domain`, or `monster`.
 
-A database table can use the same fields when it has a `name` or `title` column and a `kind` or `type` column. A Drupal rules database is read for names and structured mechanics such as level, school, armor class, hit dice, price, and source book.
+A database table can use the same fields when it has a `name` or `title` column and a `kind` or `type` column. A Drupal rules database is read for names, descriptions, and mechanics such as level, school, armor class, hit dice, saves, price, and source book.
+
+If those entries were imported earlier with blank descriptions, import the same file again and set duplicates to **Update**.
 
 ## Updates
 

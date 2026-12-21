@@ -16,6 +16,7 @@ assert.match(grouped.documents[0].data.system.description, /short bolt/);
 assert.equal(grouped.documents[1].data.system.featType, "general");
 assert.equal(grouped.documents[2].documentName, "Actor");
 assert.equal(grouped.documents[2].data.system.attributes.ac.normal, 14);
+assert.equal(grouped.documents[2].data.system.attributes.hp.value, 11);
 assert.equal(grouped.documents[2].data.system.abilities.str.value, 15);
 assert.equal(grouped.documents[2].data.system.abilities.dex.value, 10);
 

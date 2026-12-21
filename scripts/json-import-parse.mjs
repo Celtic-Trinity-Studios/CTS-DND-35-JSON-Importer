@@ -86,6 +86,7 @@ const ITEM_FIELD_ALIASES = {
     classSkills: "classSkills",
     classType: "classType",
     requirements: "requirements",
+    startingGold: "startingGold",
   },
   feature: {
     featureType: "featureType",
@@ -94,11 +95,26 @@ const ITEM_FIELD_ALIASES = {
     domainSpells: "domainSpells",
     grantedPower: "grantedPower",
   },
+  weapon: {
+    damageFormula: "damageFormula",
+    damageType: "damageType",
+    enhancement: "enhancement",
+  },
+  armor: {
+    acBonus: "acBonus",
+    enhancement: "enhancement",
+    maxDex: "maxDex",
+    checkPenalty: "checkPenalty",
+    arcaneSpellFailure: "arcaneSpellFailure",
+  },
   race: {
     size: "size",
     speed: "speed",
     levelAdjustment: "levelAdjustment",
+    racialHitDice: "racialHitDice",
     favoredClass: "favoredClass",
+    automaticLanguages: "automaticLanguages",
+    bonusLanguages: "bonusLanguages",
   },
   template: {
     templateKind: "templateKind",
@@ -142,6 +158,24 @@ function descriptionOf(record) {
   return record.description ?? record.system?.description ?? record.text ?? record.notes ?? record.benefit ?? "";
 }
 
+const SIZE_ATTACK = { fine: 8, dim: 4, tiny: 2, sm: 1, med: 0, lg: -1, huge: -2, grg: -4, col: -8 };
+const SIZE_GRAPPLE = { fine: -16, dim: -12, tiny: -8, sm: -4, med: 0, lg: 4, huge: 8, grg: 12, col: 16 };
+
+function abilityMod(score) {
+  return Math.floor((Number(score) - 10) / 2);
+}
+
+function averageHitPoints(formula) {
+  const text = String(formula || "");
+  const dice = [...text.matchAll(/(\d+)\s*d\s*(\d+)/gi)];
+  if (!dice.length) return null;
+  let total = 0;
+  for (const match of dice) total += Number(match[1]) * (Number(match[2]) + 1) / 2;
+  const bonus = text.match(/([+-]\s*\d+)\s*$/);
+  if (bonus) total += Number(bonus[1].replace(/\s+/g, ""));
+  return Math.max(1, Math.floor(total));
+}
+
 function asText(value) {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number") return String(value);
@@ -159,7 +193,15 @@ function applyItemAliases(record, type, system, incoming) {
   for (const [from, to] of Object.entries(aliases)) {
     if (record[from] === undefined || record[from] === null || record[from] === "") continue;
     if (incoming[to] !== undefined && incoming[to] !== null && incoming[to] !== "") continue;
-    system[to] = typeof record[from] === "object" ? asText(record[from]) || record[from] : record[from];
+    if (to === "requirements" && record[from] && typeof record[from] === "object" && !Array.isArray(record[from])) {
+      system[to] = record[from];
+    } else if (to === "classSkills" && Array.isArray(record[from])) {
+      system[to] = record[from];
+    } else if (to === "domainSpells" && record[from] && typeof record[from] === "object") {
+      system[to] = record[from];
+    } else {
+      system[to] = typeof record[from] === "object" ? asText(record[from]) || record[from] : record[from];
+    }
   }
   for (const key of ["price", "weight", "quantity", "slot", "source"]) {
     if (record[key] === undefined) continue;
@@ -176,6 +218,14 @@ function applyItemAliases(record, type, system, incoming) {
       system.range = { value: typeof record.range === "string" ? record.range : String(record.range.value || "") };
     }
     if (system.classLevels && typeof system.classLevels !== "string") system.classLevels = asText(system.classLevels);
+    const saveText = String(system.save?.ability || record.save || "").toLowerCase();
+    if (saveText && !["fort", "ref", "will", "none"].includes(saveText)) {
+      if (saveText.includes("fort")) system.save.ability = "fort";
+      else if (saveText.includes("ref")) system.save.ability = "ref";
+      else if (saveText.includes("will")) system.save.ability = "will";
+      else if (saveText.includes("none")) system.save.ability = "none";
+    }
+    if (/\bhalf\b/.test(saveText)) system.save.half = true;
   }
   if (type === "class") {
     if (system.hitDie != null) system.hitDie = String(system.hitDie);
@@ -226,20 +276,43 @@ function buildActorSystem(record) {
     }
   }
 
-  const hp = Number(record.hp ?? incoming.attributes?.hp?.value);
-  if (Number.isFinite(hp)) {
-    system.attributes.hp.value = hp;
-    system.attributes.hp.max = Number(record.hpMax ?? incoming.attributes?.hp?.max) || hp;
-  }
   const hitDice = record.hitDice || record.hd || incoming.attributes?.hp?.formula;
   if (hitDice) system.attributes.hp.formula = String(hitDice);
+  const hp = Number(record.hp ?? incoming.attributes?.hp?.value);
+  const resolvedHp = Number.isFinite(hp) && hp > 0 ? hp : averageHitPoints(system.attributes.hp.formula);
+  if (Number.isFinite(resolvedHp)) {
+    system.attributes.hp.value = resolvedHp;
+    system.attributes.hp.max = Number(record.hpMax ?? incoming.attributes?.hp?.max) || resolvedHp;
+  }
 
+  if (record.size) system.traits.size = String(record.size);
+  const sizeKey = String(system.traits.size || "med");
+  const sizeAttack = SIZE_ATTACK[sizeKey] ?? 0;
+  const sizeGrapple = SIZE_GRAPPLE[sizeKey] ?? 0;
+  const dexMod = abilityMod(system.abilities.dex?.value ?? 10);
+  const strMod = abilityMod(system.abilities.str?.value ?? 10);
+  const conMod = abilityMod(system.abilities.con?.value ?? 10);
+  const wisMod = abilityMod(system.abilities.wis?.value ?? 10);
+
+  const natural = Number(record.naturalArmor ?? incoming.attributes?.ac?.naturalArmor);
+  if (Number.isFinite(natural)) system.attributes.ac.naturalArmor = natural;
   const ac = Number(record.ac ?? incoming.attributes?.ac?.normal);
-  if (Number.isFinite(ac)) system.attributes.ac.normal = ac;
   const touch = Number(record.touch ?? record.touchAc ?? incoming.attributes?.ac?.touch);
-  if (Number.isFinite(touch)) system.attributes.ac.touch = touch;
   const flat = Number(record.flatFooted ?? record.flatFootedAc ?? incoming.attributes?.ac?.flatFooted);
-  if (Number.isFinite(flat)) system.attributes.ac.flatFooted = flat;
+  if (Number.isFinite(ac) || Number.isFinite(touch)) {
+    system.attributes.ac.bonuses ??= {};
+    const touchBase = 10 + dexMod + sizeAttack;
+    if (Number.isFinite(touch)) system.attributes.ac.bonuses.misc = touch - touchBase;
+    const naturalNow = Number(system.attributes.ac.naturalArmor) || 0;
+    const misc = Number(system.attributes.ac.bonuses.misc) || 0;
+    if (Number.isFinite(ac)) {
+      const derived = 10 + dexMod + sizeAttack + naturalNow + misc;
+      system.attributes.ac.naturalArmor = naturalNow + (ac - derived);
+      system.attributes.ac.normal = ac;
+    }
+    if (Number.isFinite(touch)) system.attributes.ac.touch = touch;
+    if (Number.isFinite(flat)) system.attributes.ac.flatFooted = flat;
+  }
 
   if (record.speed !== undefined || record.landSpeed !== undefined) {
     const speed = Number(record.landSpeed ?? record.speed);
@@ -248,7 +321,44 @@ function buildActorSystem(record) {
       system.attributes.speed.land.total = speed;
     }
   }
-  if (record.size) system.traits.size = String(record.size);
+  const speeds = record.speeds || {};
+  for (const mode of ["fly", "swim", "climb", "burrow"]) {
+    const value = Number(speeds[mode]);
+    if (!Number.isFinite(value)) continue;
+    system.attributes.speed[mode].base = value;
+    system.attributes.speed[mode].total = value;
+  }
+  if (speeds.maneuverability) system.attributes.speed.fly.maneuverability = String(speeds.maneuverability);
+
+  const initiative = Number(record.initiative ?? record.init);
+  if (Number.isFinite(initiative)) system.attributes.init.bonus = initiative - dexMod;
+
+  const bab = Number(record.bab ?? incoming.attributes?.bab?.value);
+  if (Number.isFinite(bab)) {
+    system.attributes.bab.value = bab;
+    system.attributes.bab.effectBonus = bab;
+    system.attributes.bab.total = bab;
+  }
+  const grapple = Number(record.grapple);
+  if (Number.isFinite(grapple)) {
+    const babNow = Number(system.attributes.bab.total) || 0;
+    system.attributes.grapple.effectBonus = grapple - (babNow + strMod + sizeGrapple);
+    system.attributes.grapple.value = grapple;
+    system.attributes.grapple.total = grapple;
+  }
+  const sr = Number(record.sr ?? record.spellResistance);
+  if (Number.isFinite(sr)) system.attributes.sr.value = sr;
+  if (record.reach !== undefined && record.reach !== "") system.traits.reachOverride = Number(record.reach);
+
+  const printedSaves = { fort: record.fort, ref: record.ref, will: record.will };
+  const saveMods = { fort: conMod, ref: dexMod, will: wisMod };
+  for (const key of ["fort", "ref", "will"]) {
+    const printed = Number(printedSaves[key]);
+    if (!Number.isFinite(printed)) continue;
+    system.attributes.savingThrows[key].base = printed - saveMods[key];
+    system.attributes.savingThrows[key].total = printed;
+  }
+
   if (record.cr !== undefined) system.details.cr = String(record.cr);
   if (record.source) system.details.source = String(record.source);
   if (record.alignment) system.details.alignment = String(record.alignment);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+
+- Database import fills descriptions and the mechanics stored on each entry, including item price, weight, and slot, weapon and armor values when the file states them, class features, and monster hit points, AC, saves, initiative, and attacks.
+- Weapons and armor from a database are created as weapon and armor items when the file marks that slot.
+
 ## 1.1.2
 
 - Imported classes keep a class type and structured requirements so the character and level-up wizards can list them.
