@@ -1,0 +1,17 @@
+{
+  "name": "cts-dnd-35-json-importer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-game JSON importer for CTS 3.5e Foundry VTT.",
+  "type": "module",
+  "scripts": {
+    "test": "node tools/test-json-import-parse.mjs",
+    "package": "node tools/package-release.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer.git"
+  },
+  "author": "Celtic Trinity Studios",
+  "license": "MIT"
+}

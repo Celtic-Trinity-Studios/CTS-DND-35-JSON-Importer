@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Update module.json
+        run: |
+          jq --arg v "${{ steps.version.outputs.VERSION }}" \
+             --arg dl "https://github.com/Celtic-Trinity-Studios/CTS-DND-35-JSON-Importer/releases/download/${{ github.ref_name }}/cts-dnd-35-json-importer.zip" \
+             '.version = $v | .download = $dl' module.json > module.json.tmp
+          mv module.json.tmp module.json
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test
+        run: node tools/test-json-import-parse.mjs
+
+      - name: Package
+        run: |
+          npm install archiver@7
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import { createRequire } from "node:module";
+            const require = createRequire(import.meta.url);
+            const archiver = require("archiver");
+            const moduleJson = JSON.parse(fs.readFileSync("module.json", "utf8"));
+            fs.mkdirSync("dist", { recursive: true });
+            const zipPath = path.join("dist", moduleJson.id + ".zip");
+            const output = fs.createWriteStream(zipPath);
+            const archive = archiver("zip", { zlib: { level: 9 } });
+            archive.pipe(output);
+            for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles"]) {
+              const stat = fs.statSync(entry);
+              if (stat.isDirectory()) archive.directory(entry, moduleJson.id + "/" + entry);
+              else archive.file(entry, { name: moduleJson.id + "/" + entry });
+            }
+            await archive.finalize();
+            await new Promise((resolve, reject) => { output.on("close", resolve); output.on("error", reject); });
+            fs.copyFileSync("module.json", "dist/module.json");
+          '
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/cts-dnd-35-json-importer.zip
+            dist/module.json
+          generate_release_notes: true
