@@ -9,6 +9,51 @@ function normName(name) {
   return String(name || "").replace(/[’']/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+function replaceableImage(path) {
+  const src = String(path || "").trim();
+  return !src || /^icons\//i.test(src) || /^systems\/cts-dnd-35\/assets\//i.test(src);
+}
+
+function applyReplacementArt(data) {
+  if (!data || data.type !== "npc") return data;
+  const art = game.ctsAiArt?.lookupArt?.(data.name);
+  if (!art) return data;
+  if (replaceableImage(data.img)) data.img = art;
+  const tokenSrc = data.prototypeToken?.texture?.src;
+  if (replaceableImage(tokenSrc)) {
+    data.prototypeToken = foundry.utils.mergeObject(data.prototypeToken || {}, { texture: { src: art } });
+  }
+  return data;
+}
+
+async function restyleImportedBestiary() {
+  if (!game.user?.isGM || typeof game.ctsAiArt?.lookupArt !== "function") return 0;
+  const saved = game.settings.get(MODULE_ID, PACK_SETTING) || {};
+  let updated = 0;
+  for (const collection of Object.values(saved)) {
+    const pack = game.packs.get(collection);
+    if (!pack || pack.documentName !== "Actor") continue;
+    if (pack.locked) await pack.configure({ locked: false });
+    const docs = await pack.getDocuments();
+    const updates = [];
+    for (const doc of docs) {
+      if (doc.type !== "npc") continue;
+      const art = game.ctsAiArt.lookupArt(doc.name);
+      if (!art) continue;
+      const patch = { _id: doc.id };
+      if (replaceableImage(doc.img) && doc.img !== art) patch.img = art;
+      const tokenSrc = doc.prototypeToken?.texture?.src;
+      if (replaceableImage(tokenSrc) && tokenSrc !== art) patch["prototypeToken.texture.src"] = art;
+      if (Object.keys(patch).length > 1) updates.push(patch);
+    }
+    if (!updates.length) continue;
+    await Actor.updateDocuments(updates, { pack: pack.collection });
+    updated += updates.length;
+  }
+  if (updated) await notifyContentChanged();
+  return updated;
+}
+
 function packChoices() {
   return [...(game.packs || [])]
     .filter((pack) => pack.documentName === "Item" || pack.documentName === "Actor")
@@ -156,7 +201,7 @@ export async function importParsedDocuments(documents, { destination = "world", 
           result.skipped += 1;
           continue;
         }
-        const payload = { ...data };
+        const payload = applyReplacementArt({ ...data });
         delete payload._id;
         if (existing && duplicateMode === "update") {
           updates.push({ _id: existing.id, ...payload });
@@ -178,6 +223,7 @@ export async function importParsedDocuments(documents, { destination = "world", 
       }
     }
   }
+  await restyleImportedBestiary();
   await notifyContentChanged();
   return result;
 }
@@ -399,7 +445,12 @@ Hooks.once("ready", () => {
     importParsedDocuments,
     clearImportedPacks,
   };
-  if (game.user?.isGM) queueMicrotask(() => migrateImportPackLabels());
+  if (game.user?.isGM) {
+    queueMicrotask(async () => {
+      await migrateImportPackLabels();
+      await restyleImportedBestiary();
+    });
+  }
   queueMicrotask(() => {
     injectButton(null, "items");
     injectButton(null, "actors");

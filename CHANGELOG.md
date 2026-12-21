@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- Imported bestiary entries use the private art module portraits when that module is enabled and a matching image exists.
+
 ## 1.1.3
 
 - Database import fills descriptions and the mechanics stored on each entry, including item price, weight, and slot, weapon and armor values when the file states them, class features, and monster hit points, AC, saves, initiative, and attacks.

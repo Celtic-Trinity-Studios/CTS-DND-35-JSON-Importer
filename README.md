@@ -25,7 +25,9 @@ Enable **CTS 3.5 importer** in a CTS 3.5e world.
    - Any existing Item or Actor compendium.
 5. Click **Import**.
 
-Imported compendium entries are picked up by CTS Search Compendiums and by the character and level-up wizards.
+Imported compendium entries are picked up by CTS Search Compendiums and by the character and level-up wizards. The imported `3.5e` packs stay hidden in the Compendium tab with the other CTS packs.
+
+If **CTS 3.5e Private AI Art** is enabled, imported monsters that match a portrait receive that image.
 
 **Clear imported compendiums** deletes the documents this module created in its own JSON Import compendiums.
 
