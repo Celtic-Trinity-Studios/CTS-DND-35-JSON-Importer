@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 20
 
-            - name: Package
+      - name: Package
         run: |
           npm install archiver@7
           node --input-type=module -e '
@@ -46,7 +46,8 @@ jobs:
             const output = fs.createWriteStream(zipPath);
             const archive = archiver("zip", { zlib: { level: 9 } });
             archive.pipe(output);
-            for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts", "templates", "styles", "lib"]) {
+            for (const entry of ["module.json", "README.md", "CHANGELOG.md", "LICENSE.txt", "scripts"]) {
+              if (!fs.existsSync(entry)) continue;
               const stat = fs.statSync(entry);
               if (stat.isDirectory()) archive.directory(entry, moduleJson.id + "/" + entry);
               else archive.file(entry, { name: moduleJson.id + "/" + entry });
