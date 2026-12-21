@@ -25,6 +25,8 @@ Enable **CTS 3.5 importer** in a CTS 3.5e world.
    - Any existing Item or Actor compendium.
 5. Click **Import**.
 
+Imported compendium entries are picked up by CTS Search Compendiums and by the character and level-up wizards.
+
 **Clear imported compendiums** deletes the documents this module created in its own JSON Import compendiums.
 
 ## JSON shapes

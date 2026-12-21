@@ -84,6 +84,7 @@ const ITEM_FIELD_ALIASES = {
     skillRanksPerLevel: "skillRanksPerLevel",
     skillPoints: "skillRanksPerLevel",
     classSkills: "classSkills",
+    classType: "classType",
     requirements: "requirements",
   },
   feature: {
@@ -176,7 +177,20 @@ function applyItemAliases(record, type, system, incoming) {
     }
     if (system.classLevels && typeof system.classLevels !== "string") system.classLevels = asText(system.classLevels);
   }
-  if (type === "class" && system.hitDie != null) system.hitDie = String(system.hitDie);
+  if (type === "class") {
+    if (system.hitDie != null) system.hitDie = String(system.hitDie);
+    const classType = String(record.classType || system.classType || "").trim().toLowerCase();
+    if (classType.includes("prestige")) system.classType = "prestige";
+    else if (classType.includes("epic")) system.classType = classType;
+    else if (classType) system.classType = classType;
+    else system.classType = "base";
+    if (system.requirements && typeof system.requirements !== "object") {
+      const text = String(system.requirements).trim();
+      system.requirements = text && text.toLowerCase() !== "none" ? { req_special: text } : {};
+    } else if (!system.requirements || typeof system.requirements !== "object") {
+      system.requirements = {};
+    }
+  }
   if (type === "feat" && system.prerequisites && typeof system.prerequisites !== "string") {
     system.prerequisites = asText(system.prerequisites);
   }

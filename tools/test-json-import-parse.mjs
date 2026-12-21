@@ -25,6 +25,13 @@ assert.equal(foundryDoc.documents[0].data.system.acBonus, 8);
 assert.equal(foundryDoc.documents[0].data.system.quantity, 1);
 assert.equal(foundryDoc.documents[0].data.system.slot, "armor");
 
+const prestige = parseImportJson({
+  classes: [{ name: "Test Prestige", classType: "Prestige", requirements: "Base attack bonus +5", hitDie: "d10" }],
+});
+assert.equal(prestige.documents[0].data.system.classType, "prestige");
+assert.equal(prestige.documents[0].data.system.requirements.req_special, "Base attack bonus +5");
+assert.equal(prestige.documents[0].data.system.hitDie, "d10");
+
 const records = parseImportJson({
   records: [{ kind: "domains", name: "Test Domain", description: "Domain notes.", domainSpells: { 1: "Bless" } }],
 });

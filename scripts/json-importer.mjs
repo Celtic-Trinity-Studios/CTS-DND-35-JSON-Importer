@@ -178,7 +178,13 @@ export async function importParsedDocuments(documents, { destination = "world", 
       }
     }
   }
+  await notifyContentChanged();
   return result;
+}
+
+async function notifyContentChanged() {
+  game.ctsdnd35?.invalidateCompendiumSearch?.();
+  Hooks.callAll("ctsDnd35CompendiumChanged");
 }
 
 export async function clearImportedPacks() {
@@ -195,6 +201,7 @@ export async function clearImportedPacks() {
     await cls.deleteDocuments(ids, { pack: pack.collection });
     deleted += ids.length;
   }
+  await notifyContentChanged();
   return deleted;
 }
 

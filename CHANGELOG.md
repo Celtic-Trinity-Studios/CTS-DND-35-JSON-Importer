@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Imported classes keep a class type and structured requirements so the character and level-up wizards can list them.
+- After an import, compendium search is refreshed so the new entries can be found immediately.
+
 ## 1.1.1
 
 - Rename the module to CTS 3.5 importer.

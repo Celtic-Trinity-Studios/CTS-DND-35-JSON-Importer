@@ -145,9 +145,18 @@ export function createDefaultItemSystem(type) {
         bab: "med",
         saves: { fort: "low", ref: "low", will: "low" },
         spellcasting: { type: "", ability: "", spellLists: "", customSpells: [] },
+        classType: "base",
+        requirements: {},
       };
     case "race":
-      return { description: "", size: "med", speed: 30 };
+      return {
+        description: "",
+        size: "med",
+        speed: 30,
+        levelAdjustment: 0,
+        racialHitDice: 0,
+        abilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+      };
     case "template":
       return {
         description: "",
